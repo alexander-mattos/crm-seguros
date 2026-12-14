@@ -2,7 +2,7 @@ import { Component, ViewChild, ElementRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule, FormBuilder, FormGroup } from '@angular/forms';
 import { environment } from '../../../../../backend/src/environments/environment';
-import * as XLSX from 'xlsx';
+import { readSheet } from 'read-excel-file/browser';
 import { ClienteService } from '../../services/cliente.service';
 import { HeaderComponent } from '../../../../components/header/header.component';
 import { SidebarComponent } from '../../../../components/sidebar/sidebar.component';
@@ -56,11 +56,10 @@ export class ImportarclientesComponent {
     if (fileList && fileList.length > 0) {
       const file = fileList[0];
       // Verificar se é um arquivo Excel
-      if (file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' ||
-        file.type === 'application/vnd.ms-excel') {
+      if (file.type === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet') {
         this.arquivoSelecionado = file;
       } else {
-        alert('Por favor, selecione um arquivo Excel válido (.xlsx ou .xls)');
+        alert('Por favor, selecione um arquivo Excel válido (.xlsx)');
         this.fileInput.nativeElement.value = '';
         this.arquivoSelecionado = null;
       }
@@ -70,45 +69,27 @@ export class ImportarclientesComponent {
   }
 
   // Método para verificar o arquivo
-  verificarArquivo(): void {
+  async verificarArquivo(): Promise<void> {
     if (!this.arquivoSelecionado) {
       alert('Por favor, selecione um arquivo.');
       return;
     }
 
-    const fileReader = new FileReader();
+    try {
+      // Lê a primeira planilha do arquivo .xlsx como linhas
+      const dados = await readSheet(this.arquivoSelecionado);
 
-    fileReader.onload = (e: any) => {
-      try {
-        const arrayBuffer = e.target.result;
-        const workbook = XLSX.read(arrayBuffer, { type: 'array' });
-
-        if (workbook.SheetNames.length === 0) {
-          throw new Error('Arquivo Excel não contém planilhas');
-        }
-
-        const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-        const dados = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
-
-        if (dados.length <= 1) {
-          throw new Error('A planilha não contém dados para importação');
-        }
-
-        // Processamos os dados após a leitura
-        this.processarDados(dados);
-
-      } catch (error) {
-        console.error('Erro ao processar arquivo:', error);
-        alert('Erro ao processar o arquivo. Verifique se o formato está correto.');
+      if (dados.length <= 1) {
+        throw new Error('A planilha não contém dados para importação');
       }
-    };
 
-    fileReader.onerror = (error) => {
-      console.error('Erro ao ler arquivo:', error);
-      alert('Erro ao ler o arquivo. Por favor, tente novamente.');
-    };
+      // Processamos os dados após a leitura
+      this.processarDados(dados);
 
-    fileReader.readAsArrayBuffer(this.arquivoSelecionado);
+    } catch (error) {
+      console.error('Erro ao processar arquivo:', error);
+      alert('Erro ao processar o arquivo. Verifique se o formato está correto.');
+    }
   }
 
   private processarDados(dados: any[]): void {
