@@ -103,7 +103,7 @@ export class ImportarclientesComponent {
         const cliente: IClienteImportacao = {
           nome: this.formatarTexto(linha[0]?.toString() || ''),
           tipoPessoa: this.validarTipoPessoa(linha[14]),
-          cnpjCpf: this.formatarDocumento(linha[15]?.toString()),
+          cnpjCpf: this.formatarDocumento(linha[15]?.toString(), this.validarTipoPessoa(linha[14])),
           status: linha[1] || '1',
           email: linha[10]?.toString().trim() || '',
           dtNascimento: linha[11],
@@ -196,7 +196,10 @@ export class ImportarclientesComponent {
   }
 
   private formatarCep(cep: string): string {
-    return cep.replace(/\D/g, '');
+    // Célula numérica perde o zero à esquerda (01310-100 volta como
+    // 1310100); recompõe pelo tamanho fixo de 8 dígitos.
+    const digitos = cep.replace(/\D/g, '');
+    return digitos && digitos.length < 8 ? digitos.padStart(8, '0') : digitos;
   }
 
   // Método auxiliar para exibir o tipo de telefone
@@ -242,9 +245,15 @@ export class ImportarclientesComponent {
    * @param doc - String do documento a ser formatada
    * @returns String contendo apenas números
    */
-  private formatarDocumento(doc?: string): string {
+  private formatarDocumento(doc?: string, tipoPessoa?: string): string {
     if (!doc) return '';
-    return doc.replace(/\D/g, '');
+    // Célula numérica perde zeros à esquerda; recompõe pelo tamanho fixo
+    // (CPF 11, CNPJ 14). Texto já formatado passa intacto pelos dígitos.
+    const digitos = doc.replace(/\D/g, '');
+    const tamanho = tipoPessoa === 'J' ? 14 : 11;
+    return digitos && digitos.length < tamanho
+      ? digitos.padStart(tamanho, '0')
+      : digitos;
   }
 
   private formatarTexto(texto: string): string {
